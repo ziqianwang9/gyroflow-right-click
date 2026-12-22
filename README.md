@@ -1,5 +1,7 @@
 # Gyroflow 右键批量稳定化（Windows）
 
+> **版本 v1.1**（2026-12-22）：补齐 `② 一键卸载.bat`，安装 / 卸载 / 拖拽三个入口全部双击即用，本地目录与本仓库完全同步。
+
 在资源管理器里**选中视频 → 右键 → 「Gyroflow 批量稳定化」**，即可批量调用 [Gyroflow](https://github.com/gyroflow/gyroflow) 做基于陀螺仪数据的视频防抖。成片保存在原视频同一目录，文件名加 `_stabilized` 后缀，原文件不动。
 
 无需安装 Python、无需配置环境变量、无需管理员权限。下载解压 → 双击安装 → 右键点视频，三步用完。
@@ -68,7 +70,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "gyroflow-context.ps1" -File
 
 ## 六、卸载
 
-双击 **`② 一键卸载.bat`**。只移除右键菜单项，不删除任何视频和程序文件。
+双击 **`② 一键卸载.bat`**。只移除右键菜单项，不删除任何视频、日志和程序文件，也不影响原来的 `一键稳定化.bat`。想装回来就双击 `① 一键安装.bat`。
 
 ## 七、文件清单
 
