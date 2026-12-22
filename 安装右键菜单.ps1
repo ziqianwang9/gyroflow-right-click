@@ -97,16 +97,46 @@ if ($Uninstall -or $UninstallAll) {
     if ($UninstallAll) {
         # 彻底卸载：当前脚本正位于 $root 内，无法直接删除自身所在目录。
         # 启动一个独立的隐藏 PowerShell 进程，等本进程退出、文件句柄释放后再删目录。
+        # 结果写到 %TEMP%\gyroflow_uninstall_result.txt，由 bat 读取并显示给用户。
         $rootEsc = $root -replace "'", "''"
+        $resultFile = Join-Path $env:TEMP "gyroflow_uninstall_result.txt"
+        $resultEsc = $resultFile -replace "'", "''"
         $cleaner = Join-Path $env:TEMP ("gyroflow_remove_" + [guid]::NewGuid().ToString("N") + ".ps1")
         @"
+Set-Location C:\
+`$target = '$rootEsc'
+`$result = '$resultEsc'
+`$ok = `$false
+`$errMsg = ''
 for (`$i = 0; `$i -lt 40; `$i++) {
     Start-Sleep -Milliseconds 500
+    # 先逐项清空目录内容（资源管理器通常只锁目录本身，不锁子文件）
     try {
-        Remove-Item -LiteralPath '$rootEsc' -Recurse -Force -ErrorAction Stop
+        Get-ChildItem -LiteralPath `$target -Force -ErrorAction Stop | Remove-Item -Recurse -Force -ErrorAction Stop
+    } catch {
+        `$errMsg = `$_.Exception.Message
+    }
+    # 再删除目录本身
+    try {
+        Remove-Item -LiteralPath `$target -Force -ErrorAction Stop
+        `$ok = `$true
         break
     } catch {
-        # 目录仍被占用，稍后重试
+        `$errMsg = `$_.Exception.Message
+    }
+}
+if (-not `$ok) {
+    cmd /c rd /s /q "`$target" 2>`$null
+    if (-not (Test-Path -LiteralPath `$target)) { `$ok = `$true }
+}
+if (`$ok) {
+    "OK: 已删除整个工具文件夹 `$target" | Set-Content -LiteralPath `$result -Encoding UTF8
+} else {
+    `$empty = (Test-Path -LiteralPath `$target) -and ((@(Get-ChildItem -LiteralPath `$target -Force -ErrorAction SilentlyContinue)).Count -eq 0)
+    if (`$empty) {
+        "内容已清空，但空文件夹仍被占用：`$target`n请关闭打开该文件夹的资源管理器窗口后，手动删除这个空文件夹即可。" | Set-Content -LiteralPath `$result -Encoding UTF8
+    } else {
+        "失败: 无法删除 `$target`n原因: `$errMsg`n请先关闭所有打开着该文件夹的窗口（资源管理器 / 播放器），然后重新运行 ② 一键卸载.bat，或手动删除该文件夹。" | Set-Content -LiteralPath `$result -Encoding UTF8
     }
 }
 try { Remove-Item -LiteralPath `$MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue } catch {}

@@ -1,7 +1,8 @@
 @echo off
 chcp 65001 >nul
 title Gyroflow 右键批量稳定化 - 彻底卸载
-cd /d "%~dp0"
+set "TOOLDIR=%~dp0"
+cd /d "%TEMP%"
 echo.
 echo  ================================================
 echo   Gyroflow 右键批量稳定化 —— 彻底卸载
@@ -10,8 +11,11 @@ echo.
 echo  此操作会删除以下内容，且无法撤销：
 echo    1. 「Gyroflow 批量稳定化」右键菜单（6 处）
 echo    2. 整个工具文件夹及其中所有文件：
-echo       %~dp0
+echo       %TOOLDIR%
 echo       含 Gyroflow 程序、脚本、图标、日志、待处理视频
+echo.
+echo  重要：请先关闭打开着本文件夹的资源管理器窗口（切到别的目录），
+echo        也不要播放本文件夹里的视频，否则文件夹会被占用而删不掉。
 echo.
 set "CONFIRM="
 set /p CONFIRM="  确定要彻底卸载吗？输入 Y 回车继续，其余任意键取消："
@@ -23,8 +27,25 @@ if /i not "%CONFIRM%"=="Y" (
 )
 echo.
 echo  正在彻底卸载，请稍候...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0安装右键菜单.ps1" -UninstallAll
+set "RESULT=%TEMP%\gyroflow_uninstall_result.txt"
+if exist "%RESULT%" del /f /q "%RESULT%" >nul 2>nul
+powershell -NoProfile -ExecutionPolicy Bypass -File "%TOOLDIR%安装右键菜单.ps1" -UninstallAll
 echo.
-echo  卸载完成，此窗口即将关闭。
-timeout /t 2 /nobreak >nul
+echo  正在等待文件夹清理完成（最多 25 秒）...
+set /a WAIT=0
+:waitloop
+if exist "%RESULT%" goto :showresult
+set /a WAIT+=1
+ping -n 2 127.0.0.1 >nul
+if %WAIT% LSS 25 goto :waitloop
+echo  清理尚未返回，请稍后检查文件夹是否已删除。
+goto :end
+
+:showresult
+type "%RESULT%"
+del /f /q "%RESULT%" >nul 2>nul
+
+:end
+echo.
+pause
 exit /b 0
