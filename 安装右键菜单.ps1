@@ -1,8 +1,9 @@
 ﻿# =====================================================================
 #  资源管理器右键菜单 —— Gyroflow 批量稳定化（安装器）
 #
-#  双击运行「一键安装.bat」即可，无需手动执行本脚本。
-#  卸载：双击「一键卸载.bat」，或本脚本加 -Uninstall 参数。
+#  双击运行「① 一键安装.bat」即可，无需手动执行本脚本。
+#  仅移除右键菜单：本脚本加 -Uninstall 参数。
+#  彻底卸载（菜单 + 整个工具目录）：双击「② 一键卸载.bat」，或本脚本加 -UninstallAll 参数。
 #
 #  注册位置（HKCU，无需管理员权限，不污染系统级菜单）：
 #    HKCU\Software\Classes\*\shell\GyroflowBatchStabilize
@@ -12,6 +13,7 @@
 
 param(
     [switch]$Uninstall,
+    [switch]$UninstallAll,
     [switch]$Force
 )
 
@@ -86,12 +88,34 @@ $allFilesKey = "HKCU:\Software\Classes\*\shell\$verbKey"
 $extKeys = @()
 foreach ($e in $exts) { $extKeys += "HKCU:\Software\Classes\SystemFileAssociations\$e\Shell\$verbKey" }
 
-if ($Uninstall) {
+if ($Uninstall -or $UninstallAll) {
     Remove-Verb $allFilesKey
     foreach ($k in $extKeys) { Remove-Verb $k }
     $null = Refresh-Shell
     Write-Host ""
     Write-Host "已卸载右键菜单。" -ForegroundColor Green
+    if ($UninstallAll) {
+        # 彻底卸载：当前脚本正位于 $root 内，无法直接删除自身所在目录。
+        # 启动一个独立的隐藏 PowerShell 进程，等本进程退出、文件句柄释放后再删目录。
+        $rootEsc = $root -replace "'", "''"
+        $cleaner = Join-Path $env:TEMP ("gyroflow_remove_" + [guid]::NewGuid().ToString("N") + ".ps1")
+        @"
+for (`$i = 0; `$i -lt 40; `$i++) {
+    Start-Sleep -Milliseconds 500
+    try {
+        Remove-Item -LiteralPath '$rootEsc' -Recurse -Force -ErrorAction Stop
+        break
+    } catch {
+        # 目录仍被占用，稍后重试
+    }
+}
+try { Remove-Item -LiteralPath `$MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue } catch {}
+"@ | Set-Content -LiteralPath $cleaner -Encoding UTF8
+        $psExe = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
+        if (-not (Test-Path -LiteralPath $psExe)) { $psExe = "powershell.exe" }
+        Start-Process -FilePath $psExe -ArgumentList @("-NoProfile","-ExecutionPolicy","Bypass","-WindowStyle","Hidden","-File",$cleaner) | Out-Null
+        Write-Host "正在等待文件释放后删除整个工具文件夹：$root" -ForegroundColor Green
+    }
     Write-Host ""
     exit 0
 }
